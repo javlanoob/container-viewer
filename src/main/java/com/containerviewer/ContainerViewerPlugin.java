@@ -72,8 +72,6 @@ public class ContainerViewerPlugin extends Plugin
 	private static final int TRANSFER_TIMEOUT_TICKS = 3;
 	private static final int PICKUP_TIMEOUT_TICKS = 50;
 
-	/** Each line of a listing, as "7 x Grimy guam leaf". */
-	private static final String COUNT_SEPARATOR = " x ";
 
 	@Inject
 	private Client client;
@@ -243,19 +241,19 @@ public class ContainerViewerPlugin extends Plugin
 			return;
 		}
 
-		String message = event.getMessage();
+		String message = Listing.clean(event.getMessage());
 
-		// The game says so plainly when there is nothing in there to list
-		if (message.endsWith("is empty.") || message.endsWith("is empty!"))
+		// Every container has its own way of saying there is nothing in there to list
+		if (Listing.saysNothing(message))
 		{
 			readingEmpty = true;
 			return;
 		}
 
 		// A listing is sometimes a line per item and sometimes one line of them all
-		for (String fragment : message.split("[,;]"))
+		for (String part : Listing.parts(message))
 		{
-			readLine(reading, fragment);
+			readLine(reading, part);
 		}
 	}
 
@@ -263,31 +261,31 @@ public class ContainerViewerPlugin extends Plugin
 	 * Takes one listed item off a line of a listing. Lines that name no item are left alone, since
 	 * a listing comes wrapped in wording that differs from container to container.
 	 */
-	private void readLine(Container container, String fragment)
+	private void readLine(Container container, String part)
 	{
-		String line = fragment.trim();
-		int separator = line.indexOf(COUNT_SEPARATOR);
-
-		if (separator > 0)
+		String line = part.trim();
+		if (line.isEmpty())
 		{
-			int item = itemNamed(container, line.substring(separator + COUNT_SEPARATOR.length()));
-			int quantity = number(line.substring(0, separator));
-			if (item != -1 && quantity > 0)
-			{
-				readingItems.merge(item, quantity, Integer::sum);
-			}
 			return;
 		}
 
-		// A container that holds the one kind of item says how much of it there is in words of its
-		// own, so any number on the line is that count
+		int quantity = Listing.number(line);
+
+		// A container that holds the one kind of item has no need to name it, so a line that is
+		// only a number is that many of what it takes
 		if (container.accepted != null && container.accepted.length == 1)
 		{
-			int quantity = number(line);
 			if (quantity > 0)
 			{
 				readingItems.put(container.accepted[0], quantity);
 			}
+			return;
+		}
+
+		int item = Listing.item(line, name -> itemNamed(container, name));
+		if (item != -1)
+		{
+			readingItems.merge(item, Math.max(quantity, 1), Integer::sum);
 		}
 	}
 
@@ -665,16 +663,12 @@ public class ContainerViewerPlugin extends Plugin
 
 	/**
 	 * The item a listed name is. The container's own list is looked at first, both because it is
-	 * quick and because it keeps a name the game words oddly out of trouble.
+	 * quick and because it keeps a name the game words oddly out of trouble. The container itself
+	 * is never one of them, so a listing that names it is not read as holding one.
 	 */
 	private int itemNamed(Container container, String name)
 	{
 		String wanted = name.trim();
-		while (wanted.endsWith(".") || wanted.endsWith("!"))
-		{
-			wanted = wanted.substring(0, wanted.length() - 1).trim();
-		}
-
 		if (wanted.isEmpty())
 		{
 			return -1;
@@ -693,11 +687,14 @@ public class ContainerViewerPlugin extends Plugin
 		}
 
 		Integer known = itemsByName.get(wanted.toLowerCase());
-		if (known != null)
-		{
-			return known;
-		}
+		int found = known != null ? known : search(wanted);
 
+		return found != -1 && !container.holds(found) ? found : -1;
+	}
+
+	/** Looks a name up in the game's own item names, and remembers what it finds either way. */
+	private int search(String wanted)
+	{
 		int found = -1;
 		for (ItemPrice match : itemManager.search(wanted))
 		{
@@ -710,30 +707,6 @@ public class ContainerViewerPlugin extends Plugin
 
 		itemsByName.put(wanted.toLowerCase(), found);
 		return found;
-	}
-
-	/** The first number on a line, with the thousands commas the game writes taken out. */
-	private static int number(String text)
-	{
-		StringBuilder digits = new StringBuilder();
-		for (int i = 0; i < text.length(); i++)
-		{
-			char c = text.charAt(i);
-			if (c >= '0' && c <= '9')
-			{
-				digits.append(c);
-			}
-			else if (digits.length() > 0 && c != ',')
-			{
-				break;
-			}
-		}
-
-		if (digits.length() == 0 || digits.length() > 9)
-		{
-			return 0;
-		}
-		return Integer.parseInt(digits.toString());
 	}
 
 	private static boolean isGroundItem(MenuAction action)
