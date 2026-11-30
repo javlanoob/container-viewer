@@ -324,35 +324,11 @@ public interface ContainerViewerConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "seedSack",
-		name = "Seed sack",
-		description = "Hunter guild seed sack",
-		section = containersSection,
-		position = 120
-	)
-	default boolean seedSack()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "scrollSack",
-		name = "Scroll sack",
-		description = "Scroll sack",
-		section = containersSection,
-		position = 121
-	)
-	default boolean scrollSack()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "foragersPouch",
 		name = "Forager's pouch",
 		description = "Forager's pouch",
 		section = containersSection,
-		position = 122
+		position = 120
 	)
 	default boolean foragersPouch()
 	{
@@ -360,37 +336,13 @@ public interface ContainerViewerConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "clothesPouch",
-		name = "Clothes pouch",
-		description = "Forestry clothes pouch",
+		keyName = "reagentPouch",
+		name = "Reagent pouch",
+		description = "Mastering Mixology reagent pouch",
 		section = containersSection,
-		position = 123
+		position = 121
 	)
-	default boolean clothesPouch()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "capePouch",
-		name = "Cape pouch",
-		description = "Forestry cape pouch",
-		section = containersSection,
-		position = 124
-	)
-	default boolean capePouch()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "secondaryPouch",
-		name = "Secondary pouch",
-		description = "Mastering Mixology secondary pouch",
-		section = containersSection,
-		position = 125
-	)
-	default boolean secondaryPouch()
+	default boolean reagentPouch()
 	{
 		return true;
 	}
@@ -400,7 +352,7 @@ public interface ContainerViewerConfig extends Config
 		name = "Bolt pouch",
 		description = "Bolt pouch. Open it once so the bolts can be named",
 		section = containersSection,
-		position = 126
+		position = 122
 	)
 	default boolean boltPouch()
 	{

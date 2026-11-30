@@ -217,27 +217,11 @@ final class Containers
 			.upgrade(0, 0, ItemID.HG_FURPOUCH_LARGE, ItemID.HG_FURPOUCH_LARGE_OPEN)
 			.build());
 
-		all.add(Container.chat("seedSack", "Seed sack",
-				ItemID.HG_SEEDSACK)
-			.build());
-
-		all.add(Container.chat("scrollSack", "Scroll sack",
-				ItemID.SCROLL_SACK)
-			.build());
-
 		all.add(Container.chat("foragersPouch", "Forager's pouch",
 				ItemID.FORAGERS_POUCH)
 			.build());
 
-		all.add(Container.chat("clothesPouch", "Clothes pouch",
-				ItemID.FORESTRY_CLOTHES_POUCH)
-			.build());
-
-		all.add(Container.chat("capePouch", "Cape pouch",
-				ItemID.FORESTRY_CAPE_POUCH)
-			.build());
-
-		all.add(Container.chat("secondaryPouch", "Secondary pouch",
+		all.add(Container.chat("reagentPouch", "Reagent pouch",
 				ItemID.MM_SECONDARY_POUCH, ItemID.MM_SECONDARY_POUCH_OPEN)
 			.openWhen(ItemID.MM_SECONDARY_POUCH_OPEN)
 			.build());

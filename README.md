@@ -7,8 +7,8 @@ Containers:
 - Rune pouch (divine included), plank sack, bolt pouch
 - Herb sack (silklined included), gem bag, coal bag, fish barrel (fish sack barrel included),
   log basket, forestry basket, flamtaer bag, gem pouch and gem sack, essence pouches (small to
-  colossal), hunter guild meat pouch, fur pouch and seed sack, scroll sack, forager's pouch,
-  forestry clothes pouch, forestry cape pouch, Mastering Mixology secondary pouch
+  colossal), hunter guild meat pouch and fur pouch, forager's pouch,
+  Mastering Mixology reagent pouch
 
 The druid pouch is left out, since it holds charges rather than items.
 
