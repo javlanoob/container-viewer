@@ -27,6 +27,7 @@ import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -72,6 +73,9 @@ public class ContainerViewerPlugin extends Plugin
 	private static final int TRANSFER_TIMEOUT_TICKS = 3;
 	private static final int PICKUP_TIMEOUT_TICKS = 50;
 
+	/** Using an item on a container can ask how many, so the answer is waited on for a while. */
+	private static final int USE_ON_TIMEOUT_TICKS = 50;
+
 
 	@Inject
 	private Client client;
@@ -115,6 +119,13 @@ public class ContainerViewerPlugin extends Plugin
 	private int transferItem;
 	private boolean filling;
 	private int transferTick;
+	private int transferTimeout;
+
+	/** The one item a transfer is about, when it is an item used on the container, or -1. */
+	private int transferOnly = -1;
+
+	/** The tick each server-sent container last arrived on, by container key. */
+	private final Map<String, Integer> sentTick = new HashMap<>();
 
 	/** Something clicked on the ground that an open container may take instead of the inventory. */
 	private PendingPickup pendingPickup;
@@ -206,6 +217,14 @@ public class ContainerViewerPlugin extends Plugin
 					awaiting = null;
 				}
 
+				// What the server says is exact, so nothing followed from the inventory this tick
+				// should be counted on top of it
+				sentTick.put(container.key, client.getTickCount());
+				if (transfer == container)
+				{
+					transfer = null;
+				}
+
 				setContents(container, countItems(event.getItemContainer()));
 				return;
 			}
@@ -218,14 +237,40 @@ public class ContainerViewerPlugin extends Plugin
 		// that arrived in the moment it was emptied came out of it
 		if (transfer != null)
 		{
+			boolean moved = false;
 			for (int item : candidates(transfer))
 			{
-				int moved = inventory.getOrDefault(item, 0) - updated.getOrDefault(item, 0);
+				int change = inventory.getOrDefault(item, 0) - updated.getOrDefault(item, 0);
 				// Which way the count went is what says this was the container's doing, and the
 				// container gains exactly what the inventory lost
-				if (filling ? moved > 0 : moved < 0)
+				if (filling ? change > 0 : change < 0)
 				{
-					add(transfer, transferItem, item, moved);
+					add(transfer, transferItem, item, change);
+					moved = true;
+				}
+			}
+
+			// An item used on a container goes in once, so it is not counted again if more of it
+			// leaves the inventory some other way afterwards
+			if (moved && transferOnly != -1)
+			{
+				transfer = null;
+			}
+		}
+		else
+		{
+			// Whatever leaves the inventory while a container's own deposit screen is up went in it
+			Container depositing = depositingInto();
+			if (depositing != null)
+			{
+				int carried = carried(depositing);
+				for (Map.Entry<Integer, Integer> entry : inventory.entrySet())
+				{
+					int lost = entry.getValue() - updated.getOrDefault(entry.getKey(), 0);
+					if (lost > 0 && !depositing.holds(entry.getKey()))
+					{
+						add(depositing, carried, entry.getKey(), lost);
+					}
 				}
 			}
 		}
@@ -294,6 +339,12 @@ public class ContainerViewerPlugin extends Plugin
 	{
 		MenuAction action = event.getMenuAction();
 
+		// Anything but answering how many leaves an item used on a container behind
+		if (transfer != null && transferOnly != -1 && !isAnswer(event))
+		{
+			transfer = null;
+		}
+
 		if (action == MenuAction.CC_OP || action == MenuAction.CC_OP_LOW_PRIORITY
 			|| action == MenuAction.WIDGET_TARGET_ON_WIDGET)
 		{
@@ -328,10 +379,15 @@ public class ContainerViewerPlugin extends Plugin
 
 		if (usedOn || FILL.equals(option))
 		{
-			// The server sends its own containers in full, so only the chat-read ones are followed
-			if (container.source == Container.Source.CHAT)
+			// The server sends most of its own containers in full, so only the rest are followed
+			if (container.isFollowed())
 			{
 				startTransfer(container, itemId, true);
+				if (usedOn && container.followed)
+				{
+					transferOnly = selected.getItemId();
+					transferTimeout = USE_ON_TIMEOUT_TICKS;
+				}
 			}
 			return;
 		}
@@ -386,8 +442,7 @@ public class ContainerViewerPlugin extends Plugin
 
 		for (Container container : Containers.ALL)
 		{
-			if (container.source != Container.Source.CHAT || !container.takes(itemId)
-				|| !enabled(container))
+			if (!container.isFollowed() || !container.takes(itemId) || !enabled(container))
 			{
 				continue;
 			}
@@ -481,7 +536,7 @@ public class ContainerViewerPlugin extends Plugin
 			awaiting = null;
 		}
 
-		if (transfer != null && tick - transferTick > TRANSFER_TIMEOUT_TICKS)
+		if (transfer != null && tick - transferTick > transferTimeout)
 		{
 			transfer = null;
 		}
@@ -561,6 +616,48 @@ public class ContainerViewerPlugin extends Plugin
 		this.transferItem = itemId;
 		this.filling = filling;
 		this.transferTick = client.getTickCount();
+		this.transferTimeout = TRANSFER_TIMEOUT_TICKS;
+		this.transferOnly = -1;
+	}
+
+	/**
+	 * The followed container whose deposit screen is open, if any. Only one that is carried counts,
+	 * and only once it has been looked inside, since otherwise what it already held is unknown.
+	 */
+	private Container depositingInto()
+	{
+		for (Container container : Containers.ALL)
+		{
+			if (!container.followed || container.interfaceId == 0 || !enabled(container))
+			{
+				continue;
+			}
+
+			Widget widget = client.getWidget(container.interfaceId);
+			if (widget != null && !widget.isHidden() && carried(container) != -1)
+			{
+				return container;
+			}
+		}
+		return null;
+	}
+
+	/** Whether a click is an answer to a chatbox question, such as how many to put in. */
+	private static boolean isAnswer(MenuOptionClicked event)
+	{
+		if (event.getMenuAction() == MenuAction.WIDGET_CONTINUE)
+		{
+			return true;
+		}
+
+		Widget widget = event.getWidget();
+		if (widget == null)
+		{
+			return false;
+		}
+
+		int group = WidgetUtil.componentToInterface(widget.getId());
+		return group == InterfaceID.CHATBOX || group == InterfaceID.CHATMENU;
 	}
 
 	/**
@@ -570,6 +667,11 @@ public class ContainerViewerPlugin extends Plugin
 	 */
 	private Iterable<Integer> candidates(Container container)
 	{
+		if (transferOnly != -1)
+		{
+			return Collections.singletonList(transferOnly);
+		}
+
 		if (container.accepted != null)
 		{
 			List<Integer> accepted = new ArrayList<>(container.accepted.length);
@@ -592,8 +694,10 @@ public class ContainerViewerPlugin extends Plugin
 	{
 		Map<Integer, Integer> held = contents.get(container.key);
 
-		// Without a listing to go on, a count of our own would be a guess
-		if (held == null || quantity == 0)
+		// Without a listing to go on, a count of our own would be a guess, and a count the server
+		// sent this tick already has the change in it
+		if (held == null || quantity == 0
+			|| sentTick.getOrDefault(container.key, -1) == client.getTickCount())
 		{
 			return;
 		}
@@ -658,7 +762,9 @@ public class ContainerViewerPlugin extends Plugin
 		readingItems = null;
 		awaiting = null;
 		transfer = null;
+		transferOnly = -1;
 		pendingPickup = null;
+		sentTick.clear();
 	}
 
 	/**

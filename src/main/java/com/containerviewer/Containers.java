@@ -87,10 +87,13 @@ final class Containers
 	{
 		List<Container> all = new ArrayList<>();
 
-		// Sent as item containers, so these are right whether or not they are ever checked
+		// Sent as item containers, so these are right once they have been looked inside
 		all.add(Container.container("lootingBag", "Looting bag", InventoryID.LOOTING_BAG,
 				ItemID.LOOTING_BAG, ItemID.LOOTING_BAG_OPEN)
 			.iface(InterfaceID.WildernessLootingbag.UNIVERSE)
+			.openWhen(ItemID.LOOTING_BAG_OPEN)
+			// Only sent when checked, not when items are put in it
+			.followed()
 			.build());
 
 		all.add(Container.container("seedBox", "Seed box", InventoryID.SEED_BOX,

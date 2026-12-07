@@ -20,6 +20,9 @@ How much the client knows depends on the container:
   pouch is exact as well. Until then the hover asks you to open it.
 - The looting bag, seed box, tackle box, forestry kit, huntsman's kit, quiver and knapsack are sent
   to the client in full, so those are exact once the container has been opened once.
+- The looting bag is only sent when it is checked, not when items are put in it, so after the first
+  check it is kept up to date from the inventory: items stored through its deposit screen, items used
+  on it, and items picked up into it while it is open. Each check sets it back to the exact contents.
 - The rest are only listed in the chat when checked. Check one to load it, and it is then kept up to
   date from the inventory as you fill it, empty it and pick things up with it open. Items that go in
   without passing through the inventory, such as herbs harvested straight into an open herb sack, are

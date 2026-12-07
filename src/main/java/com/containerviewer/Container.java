@@ -67,6 +67,12 @@ final class Container
 	 */
 	final int[] openItems;
 
+	/**
+	 * CONTAINER: the server only sends it when it is looked inside, so what goes in between looks is
+	 * followed from the inventory. It takes anything, so any item can be deposited or picked up.
+	 */
+	final boolean followed;
+
 	/** The upgraded form of the item, which holds more, and what it holds. */
 	final int[] upgradeItems;
 	final int upgradeCapacity;
@@ -85,6 +91,7 @@ final class Container
 		this.openItems = builder.openItems;
 		this.capacity = builder.capacity;
 		this.perItem = builder.perItem;
+		this.followed = builder.followed;
 		this.upgradeItems = builder.upgradeItems;
 		this.upgradeCapacity = builder.upgradeCapacity;
 		this.upgradePerItem = builder.upgradePerItem;
@@ -103,7 +110,13 @@ final class Container
 
 	boolean takes(int itemId)
 	{
-		return accepted != null && contains(accepted, itemId);
+		return followed ? itemId > 0 : accepted != null && contains(accepted, itemId);
+	}
+
+	/** Whether what goes in and out of it has to be followed from the inventory. */
+	boolean isFollowed()
+	{
+		return source == Source.CHAT || followed;
 	}
 
 	private boolean isUpgrade(int itemId)
@@ -168,6 +181,7 @@ final class Container
 		private int[] openItems;
 		private int capacity;
 		private int perItem;
+		private boolean followed;
 		private int[] upgradeItems;
 		private int upgradeCapacity;
 		private int upgradePerItem;
@@ -207,6 +221,12 @@ final class Container
 		Builder openWhen(int... openItems)
 		{
 			this.openItems = openItems;
+			return this;
+		}
+
+		Builder followed()
+		{
+			this.followed = true;
 			return this;
 		}
 
